@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Records</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --border: #1e1e2e;
+      --border-bright: #2e2e45;
+      --accent: #7c6af7;
+      --accent-dim: rgba(124,106,247,0.12);
+      --accent-glow: rgba(124,106,247,0.25);
+      --text: #e8e6f0;
+      --text-muted: #6b6880;
+      --text-dim: #9996aa;
+      --red: #f76a6a;
+      --green: #6af7a8;
+      --yellow: #f7d26a;
+      --mono: 'DM Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid bg */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.4;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 48px 24px 80px; }
+
+    /* Header */
+    header { margin-bottom: 56px; }
+    .header-top { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    .logo-mark {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .logo-mark::before { content: ''; width: 24px; height: 1px; background: var(--accent); display: inline-block; }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--text);
+    }
+    h1 span { color: var(--accent); }
+    .subtitle { font-family: var(--mono); font-size: 12px; color: var(--text-muted); margin-top: 10px; letter-spacing: 0.05em; }
+
+    .count-badge {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-glow);
+      padding: 6px 14px;
+      border-radius: 4px;
+    }
+
+    /* API Docs strip */
+    .api-strip {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-top: 28px;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .api-pill {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em;
+      padding: 4px 10px; border-radius: 4px; display: flex; gap: 6px; align-items: center;
+    }
+    .method { font-weight: 500; }
+    .m-get  { background: rgba(106,247,168,0.08); color: var(--green); border: 1px solid rgba(106,247,168,0.2); }
+    .m-post { background: rgba(124,106,247,0.08); color: var(--accent); border: 1px solid var(--accent-glow); }
+    .m-patch{ background: rgba(247,210,106,0.08); color: var(--yellow); border: 1px solid rgba(247,210,106,0.2); }
+    .m-del  { background: rgba(247,106,106,0.08); color: var(--red); border: 1px solid rgba(247,106,106,0.2); }
+
+    /* Layout */
+    .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
+    @media (max-width: 780px) { .main-grid { grid-template-columns: 1fr; } }
+
+    /* Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-family: var(--mono); letter-spacing: 0.1em;
+      color: var(--text-dim); text-transform: uppercase;
+    }
+    .panel-header .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em;
+      color: var(--text-muted); text-transform: uppercase;
+      padding: 12px 16px; text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 14px 16px; font-size: 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr.student-row { transition: background 0.15s; cursor: default; }
+    tr.student-row:hover { background: rgba(124,106,247,0.04); }
+
+    .id-cell { font-family: var(--mono); font-size: 11px; color: var(--text-muted); max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name-cell { font-weight: 600; color: var(--text); }
+    .branch-cell { font-size: 13px; color: var(--text-dim); }
+    .year-badge {
+      font-family: var(--mono); font-size: 11px;
+      padding: 2px 8px; border-radius: 3px;
+      background: var(--accent-dim); color: var(--accent);
+      border: 1px solid var(--accent-glow);
+      display: inline-block;
+    }
+    .row-actions { display: flex; gap: 6px; }
+    .btn-icon {
+      background: none; border: 1px solid var(--border);
+      color: var(--text-muted); cursor: pointer;
+      padding: 5px 10px; border-radius: 4px; font-size: 12px; font-family: var(--mono);
+      transition: all 0.15s;
+    }
+    .btn-icon:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .btn-icon.del:hover { border-color: var(--red); color: var(--red); background: rgba(247,106,106,0.08); }
+
+    .empty-state {
+      padding: 56px 20px; text-align: center;
+      font-family: var(--mono); font-size: 13px; color: var(--text-muted);
+    }
+    .empty-state .big { font-size: 40px; margin-bottom: 12px; opacity: 0.3; }
+
+    /* Form panel */
+    .form-panel { position: sticky; top: 24px; }
+    .form-body { padding: 20px; }
+    .form-title {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 20px;
+    }
+
+    .field { margin-bottom: 16px; }
+    label { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 7px; text-transform: uppercase; }
+    input, select {
+      width: 100%; background: var(--bg);
+      border: 1px solid var(--border-bright);
+      color: var(--text); font-family: var(--mono); font-size: 13px;
+      padding: 10px 12px; border-radius: 6px;
+      outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+      -webkit-appearance: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    select option { background: var(--surface); }
+
+    .btn-submit {
+      width: 100%; padding: 12px;
+      background: var(--accent); color: #fff;
+      border: none; border-radius: 6px;
+      font-family: var(--sans); font-weight: 600; font-size: 14px;
+      cursor: pointer; letter-spacing: 0.03em;
+      transition: opacity 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 24px var(--accent-glow);
+      margin-top: 4px;
+    }
+    .btn-submit:hover { opacity: 0.88; box-shadow: 0 6px 32px var(--accent-glow); }
+    .btn-cancel {
+      width: 100%; padding: 10px;
+      background: none; color: var(--text-muted);
+      border: 1px solid var(--border); border-radius: 6px;
+      font-family: var(--mono); font-size: 12px; cursor: pointer;
+      margin-top: 8px; transition: all 0.15s;
+    }
+    .btn-cancel:hover { border-color: var(--border-bright); color: var(--text); }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--surface); border: 1px solid var(--border-bright);
+      color: var(--text); font-family: var(--mono); font-size: 13px;
+      padding: 12px 20px; border-radius: 8px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+      opacity: 0; transition: all 0.25s; pointer-events: none; white-space: nowrap;
+      z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast.success { border-color: rgba(106,247,168,0.3); color: var(--green); }
+    #toast.error   { border-color: rgba(247,106,106,0.3); color: var(--red); }
+
+    /* Loading */
+    .loading { text-align: center; padding: 40px; font-family: var(--mono); font-size: 13px; color: var(--text-muted); }
+    .spinner {
+      display: inline-block; width: 18px; height: 18px;
+      border: 2px solid var(--border-bright); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Fade-in rows */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    tr.student-row { animation: fadeUp 0.2s ease both; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo-mark">Student Records System</div>
+    <div class="header-top">
+      <div>
+        <h1>STUDENT<br><span>RECORDS</span></h1>
+        <p class="subtitle">// REST API · Node.js · Express</p>
+      </div>
+      <div class="count-badge" id="count-badge">— students</div>
+    </div>
+    <div class="api-strip">
+      <div class="api-pill m-get"><span class="method">GET</span> /students</div>
+      <div class="api-pill m-get"><span class="method">GET</span> /students/:id</div>
+      <div class="api-pill m-post"><span class="method">POST</span> /students</div>
+      <div class="api-pill m-patch"><span class="method">PATCH</span> /students/:id</div>
+      <div class="api-pill m-del"><span class="method">DELETE</span> /students/:id</div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- Table -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>All Students</span>
+        <div class="dot"></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Branch</th>
+              <th>Year</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="student-tbody">
+            <tr><td colspan="5"><div class="loading"><span class="spinner"></span>Loading...</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Form -->
+    <div class="panel form-panel">
+      <div class="panel-header">
+        <span id="form-mode-label">Add Student</span>
+        <div class="dot"></div>
+      </div>
+      <div class="form-body">
+        <div class="form-title" id="form-subtitle">// new record</div>
+        <input type="hidden" id="edit-id" />
+
+        <div class="field">
+          <label for="f-name">Full Name</label>
+          <input type="text" id="f-name" placeholder="e.g. Arjun Kapoor" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="f-branch">Branch</label>
+          <select id="f-branch">
+            <option value="">Select branch…</option>
+            <option>Computer Science</option>
+            <option>Electrical Engineering</option>
+            <option>Mechanical Engineering</option>
+            <option>Civil Engineering</option>
+            <option>Information Technology</option>
+            <option>Electronics & Communication</option>
+            <option>Chemical Engineering</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-year">Year</label>
+          <select id="f-year">
+            <option value="">Select year…</option>
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
+        </div>
+
+        <button class="btn-submit" id="submit-btn" onclick="submitForm()">Add Student</button>
+        <button class="btn-cancel" id="cancel-btn" onclick="resetForm()" style="display:none;">Cancel Edit</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const BASE = '';
+
+  async function fetchStudents() {
+    try {
+      const res = await fetch(`${BASE}/students`);
+      const { data } = await res.json();
+      renderTable(data);
+      document.getElementById('count-badge').textContent = `${data.length} student${data.length !== 1 ? 's' : ''}`;
+    } catch {
+      showToast('Failed to load students', 'error');
+    }
+  }
+
+  function renderTable(students) {
+    const tbody = document.getElementById('student-tbody');
+    if (!students.length) {
+      tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="big">∅</div>No students yet. Add one →</div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = students.map((s, i) => `
+      <tr class="student-row" style="animation-delay:${i * 40}ms">
+        <td><span class="id-cell" title="${s.id}">${s.id.slice(0,8)}…</span></td>
+        <td><span class="name-cell">${esc(s.name)}</span></td>
+        <td><span class="branch-cell">${esc(s.branch)}</span></td>
+        <td><span class="year-badge">Y${s.year}</span></td>
+        <td>
+          <div class="row-actions">
+            <button class="btn-icon" onclick="editStudent('${s.id}','${esc(s.name)}','${esc(s.branch)}','${s.year}')">Edit</button>
+            <button class="btn-icon del" onclick="deleteStudent('${s.id}')">Del</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function submitForm() {
+    const id     = document.getElementById('edit-id').value;
+    const name   = document.getElementById('f-name').value.trim();
+    const branch = document.getElementById('f-branch').value;
+    const year   = document.getElementById('f-year').value;
+
+    if (!name || !branch || !year) { showToast('All fields are required', 'error'); return; }
+
+    try {
+      if (id) {
+        await fetch(`${BASE}/students/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, branch, year })
+        });
+        showToast('Student updated ✓', 'success');
+      } else {
+        await fetch(`${BASE}/students`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, branch, year })
+        });
+        showToast('Student added ✓', 'success');
+      }
+      resetForm();
+      fetchStudents();
+    } catch { showToast('Operation failed', 'error'); }
+  }
+
+  function editStudent(id, name, branch, year) {
+    document.getElementById('edit-id').value = id;
+    document.getElementById('f-name').value = name;
+    document.getElementById('f-branch').value = branch;
+    document.getElementById('f-year').value = year;
+    document.getElementById('form-mode-label').textContent = 'Edit Student';
+    document.getElementById('form-subtitle').textContent = '// update record';
+    document.getElementById('submit-btn').textContent = 'Update Student';
+    document.getElementById('cancel-btn').style.display = 'block';
+    document.getElementById('f-name').focus();
+  }
+
+  function resetForm() {
+    document.getElementById('edit-id').value = '';
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-branch').value = '';
+    document.getElementById('f-year').value = '';
+    document.getElementById('form-mode-label').textContent = 'Add Student';
+    document.getElementById('form-subtitle').textContent = '// new record';
+    document.getElementById('submit-btn').textContent = 'Add Student';
+    document.getElementById('cancel-btn').style.display = 'none';
+  }
+
+  async function deleteStudent(id) {
+    if (!confirm('Delete this student?')) return;
+    try {
+      await fetch(`${BASE}/students/${id}`, { method: 'DELETE' });
+      showToast('Student deleted', 'success');
+      fetchStudents();
+    } catch { showToast('Delete failed', 'error'); }
+  }
+
+  let toastTimer;
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = ''; }, 2800);
+  }
+
+  function esc(str) { return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  fetchStudents();
+</script>
+</body>
+</html>
